@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LexiconBot - Учить слова</title>
+    <style>
+        /* Базовые стили */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 400px;
+            width: 100%;
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        .user-info {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .user-info h2 {
+            color: #667eea;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .info-item:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .info-value {
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 8px 16px;
+            background: #d4edda;
+            color: #155724;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+
+        .error {
+            color: #dc3545;
+            background: #f8d7da;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .words-list {
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        .words-list h3 {
+            color: #333;
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+
+        .word-item {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .word-english {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .word-russian {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .word-interval {
+            background: #667eea;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎓 LexiconBot</h1>
+        <p class="subtitle">Учим английские слова</p>
+        
+        <div id="status" class="status loading">Загрузка...</div>
+        
+        <div id="error" class="error" style="display: none;"></div>
+        
+        <div id="userInfo" class="user-info" style="display: none;">
+            <h2>👤 Информация о пользователе</h2>
+            <div class="info-item">
+                <span class="info-label">User ID:</span>
+                <span class="info-value" id="userId">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Имя:</span>
+                <span class="info-value" id="userName">-</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Username:</span>
+                <span class="info-value" id="userUsername">-</span>
+            </div>
+        </div>
+        
+        <div id="wordsList" class="words-list" style="display: none;">
+            <h3>📚 Ваши слова</h3>
+            <div id="wordsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram WebApp API
+        const tg = window.Telegram.WebApp;
+        
+        // Расширяем WebApp для работы с данными
+        tg.ready();
+        
+        // Элементы DOM
+        const statusEl = document.getElementById('status');
+        const errorEl = document.getElementById('error');
+        const userInfoEl = document.getElementById('userInfo');
+        const wordsListEl = document.getElementById('wordsList');
+        const wordsContainerEl = document.getElementById('wordsContainer');
+        
+        // Элементы информации о пользователе
+        const userIdEl = document.getElementById('userId');
+        const userNameEl = document.getElementById('userName');
+        const userUsernameEl = document.getElementById('userUsername');
+        
+        // Функция для отображения ошибки
+        function showError(message) {
+            errorEl.textContent = message;
+            errorEl.style.display = 'block';
+            statusEl.style.display = 'none';
+        }
+        
+        // Функция для скрытия ошибки
+        function hideError() {
+            errorEl.style.display = 'none';
+        }
+        
+        // Функция для обновления статуса
+        function updateStatus(message, isLoading = false) {
+            statusEl.textContent = message;
+            statusEl.className = isLoading ? 'status loading' : 'status';
+        }
+        
+        // Функция для отображения информации о пользователе
+        function showUserInfo(user) {
+            userIdEl.textContent = user.id;
+            userNameEl.textContent = user.first_name || 'Не указано';
+            userUsernameEl.textContent = user.username || 'Не указано';
+            userInfoEl.style.display = 'block';
+        }
+        
+        // Функция для отображения списка слов
+        function showWordsList(words) {
+            if (!words || words.length === 0) {
+                wordsContainerEl.innerHTML = '<p style="color: #666; text-align: center;">У вас пока нет слов</p>';
+            } else {
+                wordsContainerEl.innerHTML = words.map(word => `
+                    <div class="word-item">
+                        <div>
+                            <div class="word-english">${word.english}</div>
+                            <div class="word-russian">${word.russian}</div>
+                        </div>
+                        <span class="word-interval">${word.interval_days} дн.</span>
+                    </div>
+                `).join('');
+            }
+            wordsListEl.style.display = 'block';
+        }
+        
+        // Главная функция инициализации
+        async function init() {
+            try {
+                // Проверяем, доступен ли Telegram WebApp API
+                if (!tg || !tg.initDataUnsafe) {
+                    throw new Error('Telegram WebApp API недоступен');
+                }
+                
+                // Получаем данные пользователя
+                const user = tg.initDataUnsafe.user;
+                
+                if (!user) {
+                    throw new Error('Не удалось получить данные пользователя');
+                }
+                
+                // Отображаем информацию о пользователе
+                showUserInfo(user);
+                updateStatus('✅ Подключено к Telegram');
+                
+                // Здесь можно добавить запрос к API бота для получения списка слов
+                // Для MVP просто показываем демо-данные
+                const demoWords = [
+                    { english: 'hello', russian: 'привет', interval_days: 3 },
+                    { english: 'world', russian: 'мир', interval_days: 1 },
+                    { english: 'cat', russian: 'кот', interval_days: 9 },
+                    { english: 'dog', russian: 'собака', interval_days: 27 }
+                ];
+                
+                showWordsList(demoWords);
+                
+                console.log('WebApp успешно инициализирован');
+                console.log('User ID:', user.id);
+                console.log('User:', user);
+                
+            } catch (error) {
+                console.error('Ошибка инициализации:', error);
+                showError('Ошибка: ' + error.message);
+            }
+        }
+        
+        // Запускаем инициализацию при загрузке страницы
+        document.addEventListener('DOMContentLoaded', init);
+        
+        // Обработка изменения темы Telegram
+        tg.onEvent('themeChanged', function() {
+            console.log('Тема изменена');
+        });
+    </script>
+</body>
+</html>
